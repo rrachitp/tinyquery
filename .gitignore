@@ -1,0 +1,13 @@
+build/
+build-*/
+dist/
+.qt/
+sqllogictest/
+*.tq
+*.tq-wal
+.vs/
+.vscode/
+.idea/
+CMakeUserPresets.json
+compile_commands.json
+__pycache__/

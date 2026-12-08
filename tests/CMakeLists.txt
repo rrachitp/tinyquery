@@ -1,0 +1,25 @@
+find_package(GTest QUIET)
+if(NOT GTest_FOUND)
+  include(FetchContent)
+  set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+  FetchContent_Declare(googletest URL https://github.com/google/googletest/archive/refs/tags/v1.15.2.tar.gz DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+  FetchContent_MakeAvailable(googletest)
+endif()
+
+add_executable(tinyquery_tests
+  value_test.cpp btree_test.cpp storage_test.cpp sql_test.cpp planner_test.cpp slt_test.cpp kit_theme_test.cpp)
+target_link_libraries(tinyquery_tests PRIVATE tinyquery_core kit_theme GTest::gtest_main)
+target_compile_options(tinyquery_tests PRIVATE ${TQ_WARNINGS})
+target_compile_definitions(tinyquery_tests PRIVATE KIT_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data" TQ_SLT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/slt")
+
+include(GoogleTest)
+gtest_discover_tests(tinyquery_tests DISCOVERY_TIMEOUT 120 PROPERTIES TIMEOUT 600)
+
+if(TARGET tinyquery_ui)
+  find_package(Qt6 REQUIRED COMPONENTS Test)
+  add_executable(tinyquery_app_tests app_smoke_test.cpp)
+  set_target_properties(tinyquery_app_tests PROPERTIES AUTOMOC ON)
+  target_link_libraries(tinyquery_app_tests PRIVATE tinyquery_ui Qt6::Test)
+  add_test(NAME app_smoke COMMAND tinyquery_app_tests)
+  set_tests_properties(app_smoke PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 300)
+endif()

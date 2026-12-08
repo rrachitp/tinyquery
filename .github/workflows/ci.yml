@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build clang-format-18 clang-tidy-18 qt6-base-dev qt6-svg-dev libgl-dev libgtest-dev
+      - name: clang-format
+        run: git ls-files 'src/*.cpp' 'src/*.h' 'tests/*.cpp' 'tests/*.h' | grep -v Icons.h | xargs clang-format-18 --dry-run --Werror
+      - name: clang-tidy (engine)
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          /usr/lib/llvm-18/bin/run-clang-tidy -p build -quiet -clang-tidy-binary clang-tidy-18 'src/core/.*\.cpp'
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y ninja-build qt6-base-dev qt6-svg-dev libgl-dev libgtest-dev
+      - name: Build
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+      - name: Test (unit, crash fuzzing, sqllogictest select1-5, UI smoke)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build --output-on-failure -j 4
+      - name: Address/UB sanitizer run of the engine tests
+        run: |
+          cmake -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DTINYQUERY_BUILD_APP=OFF -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          cmake --build build-asan
+          ./build-asan/tests/tinyquery_tests --gtest_filter='-Bundled*'
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          arch: win64_msvc2022_64
+          cache: true
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake -B build -A x64
+          cmake --build build --config Release --parallel
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build -C Release --output-on-failure -j 4

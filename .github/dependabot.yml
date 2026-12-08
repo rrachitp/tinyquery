@@ -1,0 +1,10 @@
+version: 2
+updates:
+  # C++ dependencies (Qt, GoogleTest) are pinned in CMake and the workflow; only actions are updated automatically.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
